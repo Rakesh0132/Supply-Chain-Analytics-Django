@@ -1,0 +1,59 @@
+<!-- <div class="section">
+    <h2>Monthly Sales Trend</h2>
+    <canvas id="salesChart" width="400" height="100"></canvas>
+</div>
+
+<script>
+    const ctx = document.getElementById('salesChart').getContext('2d');
+
+    const months = JSON.parse('{{ months_json|escapejs }}');
+    const salesData = JSON.parse('{{ sales_values_json|escapejs }}');
+
+    new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: months,
+            datasets: [{
+                label: 'Total Sales',
+                data: salesData,
+                borderColor: 'green',
+                backgroundColor: 'rgba(0,128,0,0.1)',
+                borderWidth: 2,
+                tension: 0.3
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: true
+        }
+    });
+</script> -->
+<div class="card shadow-sm">
+  <div class="card-body">
+    <div class="d-flex justify-content-between align-items-center mb-2">
+      <h5 class="m-0">Monthly Sales Trend</h5>
+    </div>
+    <canvas id="salesChart" height="120"></canvas>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+//   const labels = {{ months|safe }};
+//   const values = {{ sales_values|safe }};
+const months = JSON.parse('{{ months|escapejs }}');
+const salesData = JSON.parse('{{ sales_values|escapejs }}');
+
+  new Chart(document.getElementById('salesChart'), {
+    type: 'bar',
+    data: {
+      labels: months,
+      datasets: [{ label: 'Sales', data: salesData }]
+    },
+    options: {
+      responsive: true,
+      plugins: { legend: { display: true } },
+      scales: { y: { beginAtZero: true } }
+    }
+  });
+</script>
