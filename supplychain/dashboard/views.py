@@ -1,99 +1,81 @@
+
 from django.shortcuts import render
 from django.db.models import Sum
 from dashboard.models import SalesData
-from django.db.models.functions import TruncMonth
-import json
+from django.db.models import Count
+from django.db.models import Avg
 
-
-# def analytics_dashboard(request):
-
-#     qs = SalesData.objects.all()
-
-#     total_orders = qs.count()
-
-#     total_sales = qs.aggregate(total=Sum('sales'))['total'] or 0
-
-#     late_orders = qs.filter(late_delivery_risk=1).count()
-
-#     if total_orders > 0:
-#         late_percentage = round((late_orders / total_orders) * 100, 2)
-#     else:
-#         late_percentage = 0
-
-#     category_rows = (
-#         qs.values('category_name')
-#           .annotate(total_sales=Sum('sales'))
-#           .order_by('-total_sales')[:5]
-#     )
-
-#     monthly_sales = (
-#         qs.annotate(month=TruncMonth('order_date'))
-#           .values('month')
-#           .annotate(total_sales=Sum('sales'))
-#           .order_by('month')
-#     )
-
-#     months = []
-#     sales_values = []
-
-#     for entry in monthly_sales:
-#         if entry['month']:
-#             months.append(entry['month'].strftime('%b %Y'))
-#             sales_values.append(float(entry['total_sales']))
-
-#     context = {
-#         "total_sales": total_sales,
-#         "total_orders": total_orders,
-#         "months": json.dumps(months),
-#         "sales_values": json.dumps(sales_values),
-#         "category_rows": category_rows,
-#         "late_percentage": late_percentage,
-#     }
-
-#     return render(request, 'analytics_dashboard.html', context)
 def analytics_dashboard(request):
 
-    qs = SalesData.objects.all()
+    # Basic KPIs
+    total_orders = SalesData.objects.count()
+    total_sales = SalesData.objects.aggregate(total=Sum('sales'))['total'] or 0
+    late_orders = SalesData.objects.filter(late_delivery_risk=1).count()
+    on_time_orders = total_orders - late_orders
+    late_percentage = round((late_orders / total_orders) * 100, 2) if total_orders > 0 else 0
 
-    total_orders = qs.count()
-
-    total_sales = qs.aggregate(total=Sum('sales'))['total'] or 0
-
-    late_orders = qs.filter(late_delivery_risk=1).count()
-
-    if total_orders > 0:
-        late_percentage = round((late_orders / total_orders) * 100, 2)
-    else:
-        late_percentage = 0
-
-    category_rows = (
-        qs.values('category_name')
-          .annotate(total_sales=Sum('sales'))
-          .order_by('-total_sales')[:5]
+    # Top 5 Categories
+    category_sales = (
+        SalesData.objects
+        .values('category_name')
+        .annotate(total_sales=Sum('sales'))
+        .order_by('-total_sales')[:5]
     )
 
-    monthly_sales = (
-        qs.annotate(month=TruncMonth('order_date'))
-          .values('month')
-          .annotate(total_sales=Sum('sales'))
-          .order_by('month')
-    )
-
-    months = []
-    sales_values = []
-
-    for entry in monthly_sales:
-        if entry['month']:
-            months.append(entry['month'].strftime('%b %Y'))
-            sales_values.append(float(entry['total_sales']))
-
+    
+    
     context = {
-        "total_sales": total_sales,
-        "total_orders": total_orders,
-        "months": json.dumps(months),
-        "sales_values": json.dumps(sales_values),
-        "category_rows": category_rows,
-        "late_percentage": late_percentage,
+        'total_orders': total_orders,
+        'total_sales': round(total_sales, 2),
+        'late_orders': late_orders,
+        'on_time_orders': on_time_orders,
+        'late_percentage': late_percentage,
+        'category_sales': category_sales,
     }
 
     return render(request, 'analytics_dashboard.html', context)
+
+
+def insights_page(request):
+
+    total_orders = SalesData.objects.count()
+    late_orders = SalesData.objects.filter(late_delivery_risk=1).count()
+    ontime_orders = total_orders - late_orders
+    late_percentage = round((late_orders / total_orders) * 100, 2) if total_orders > 0 else 0
+    ontime_percentage = 100 - late_percentage
+    # Average shipping delay
+    avg_delay = SalesData.objects.aggregate(
+        delay=Sum('shipping_real_days') - Sum('shipping_scheduled_days')
+    )
+
+    # Most delayed category
+    delayed_category = (
+    SalesData.objects
+    .filter(late_delivery_risk=1)
+    .values('category_name')
+    .annotate(count=Sum('late_delivery_risk'))
+    .order_by('-count')
+    .first()
+)
+
+    most_delayed_category = delayed_category['category_name'] if delayed_category else "N/A"
+
+    avg_shipping_days = SalesData.objects.aggregate(
+    Avg('shipping_real_days'))['shipping_real_days__avg'] or 0
+
+    avg_scheduled_days = SalesData.objects.aggregate(
+    Avg('shipping_scheduled_days'))['shipping_scheduled_days__avg'] or 0
+
+    avg_delay = round(avg_shipping_days - avg_scheduled_days, 2)
+    context = {
+        'total_orders': total_orders,
+        'late_orders': late_orders,
+        'ontime_orders': ontime_orders,
+        'late_percentage': late_percentage,
+        'ontime_percentage': ontime_percentage,
+        'avg_shipping_days': round(avg_shipping_days, 2),
+        'avg_scheduled_days': round(avg_scheduled_days, 2),
+        'avg_delay': avg_delay,
+    }
+
+    return render(request, 'insights.html', context)
